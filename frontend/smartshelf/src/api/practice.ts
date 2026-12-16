@@ -10,8 +10,17 @@ export type PracticeQuery = {
   year: number;
 };
 
-/** Target unique questions aggregated from ALOC for one practice session. */
+/** Target unique questions aggregated from ALOC for one short practice session. */
 export const PRACTICE_SESSION_QUESTION_TARGET = 10;
+
+/** Same cap the past-question API uses for one year's paper. */
+export const PRACTICE_PAPER_QUESTION_LIMIT = 40;
+
+export type PracticeSessionLength = 'short' | 'paper';
+
+export function practiceQuestionLimit(length: string | undefined): number {
+  return length === 'paper' ? PRACTICE_PAPER_QUESTION_LIMIT : PRACTICE_SESSION_QUESTION_TARGET;
+}
 
 export type FetchPracticeQuestionsOptions = {
   /** Fired whenever a new unique question is counted (starts at `0/target`). */
@@ -93,7 +102,7 @@ function readAlocErrorMessage(raw: unknown): string | null {
   return null;
 }
 
-function mockQuestions(q: PracticeQuery): NormalizedQuestion[] {
+function mockQuestions(q: PracticeQuery, count = PRACTICE_SESSION_QUESTION_TARGET): NormalizedQuestion[] {
   const year = q.year;
   const subject = q.subject;
   const base = (idx: number): NormalizedQuestion => ({
@@ -111,7 +120,7 @@ function mockQuestions(q: PracticeQuery): NormalizedQuestion[] {
     correctOptionId: 'B',
     orderIndex: idx,
   });
-  return Array.from({ length: PRACTICE_SESSION_QUESTION_TARGET }, (_, idx) => base(idx));
+  return Array.from({ length: count }, (_, idx) => base(idx));
 }
 
 function delay(ms: number): Promise<void> {
@@ -194,10 +203,11 @@ async function pumpAlocQuestionBatches(
   collected: NormalizedQuestion[],
   seenIds: Set<string>,
   counters: AlocPumpCounters,
+  target: number,
   onProgress?: FetchPracticeQuestionsOptions['onProgress']
 ): Promise<void> {
-  while (collected.length < PRACTICE_SESSION_QUESTION_TARGET && counters.fetches < MAX_ALOC_FETCH_ATTEMPTS) {
-    const shortfall = PRACTICE_SESSION_QUESTION_TARGET - collected.length;
+  while (collected.length < target && counters.fetches < MAX_ALOC_FETCH_ATTEMPTS) {
+    const shortfall = target - collected.length;
     const batchSize = Math.min(
       ALOC_FETCH_CONCURRENCY,
       shortfall + 2,
@@ -214,11 +224,11 @@ async function pumpAlocQuestionBatches(
       if (!q || seenIds.has(q.id)) continue;
       seenIds.add(q.id);
       collected.push(q);
-      onProgress?.(collected.length, PRACTICE_SESSION_QUESTION_TARGET);
-      if (collected.length >= PRACTICE_SESSION_QUESTION_TARGET) break;
+      onProgress?.(collected.length, target);
+      if (collected.length >= target) break;
     }
 
-    if (collected.length < PRACTICE_SESSION_QUESTION_TARGET && counters.fetches < MAX_ALOC_FETCH_ATTEMPTS) {
+    if (collected.length < target && counters.fetches < MAX_ALOC_FETCH_ATTEMPTS) {
       await delay(ALOC_BATCH_GAP_MS);
     }
   }
@@ -338,7 +348,10 @@ async function fetchPracticeQuestionsFromBackend(
 /** Full paper for teachers browsing WAEC/JAMB questions, not the 10-question practice session. */
 export async function fetchPastPaperQuestions(query: PracticeQuery): Promise<NormalizedQuestion[]> {
   try {
-    return await fetchPracticeQuestionsFromBackend(query, { limit: 40, strictYear: true });
+    return await fetchPracticeQuestionsFromBackend(query, {
+      limit: PRACTICE_PAPER_QUESTION_LIMIT,
+      strictYear: true,
+    });
   } catch (backendErr) {
     if (!ALOC_ACCESS_TOKEN?.trim() && __DEV__) {
       return mockQuestions(query);
@@ -354,6 +367,7 @@ export async function fetchPracticeQuestions(
   options?: FetchPracticeQuestionsOptions
 ): Promise<NormalizedQuestion[]> {
   const onProgress = options?.onProgress;
+  const limit = options?.limit ?? PRACTICE_SESSION_QUESTION_TARGET;
 
   if (query.examType === 'IGCSE') {
     throw new Error('Open IGCSE MCQs run from the IGCSE bookshelf (MCQ revision), not the ALOC practice flow.');
@@ -368,9 +382,9 @@ export async function fetchPracticeQuestions(
       console.warn('[Practice] Backend fetch failed; falling back to direct ALOC.', backendErr);
     } else if (__DEV__) {
       console.warn('[Practice] Backend unavailable; using local mock questions for UI dev.', backendErr);
-      onProgress?.(0, PRACTICE_SESSION_QUESTION_TARGET);
-      const mocks = mockQuestions(query);
-      onProgress?.(mocks.length, PRACTICE_SESSION_QUESTION_TARGET);
+      onProgress?.(0, limit);
+      const mocks = mockQuestions(query, limit);
+      onProgress?.(mocks.length, limit);
       return mocks;
     } else {
       throw backendErr instanceof Error
@@ -386,28 +400,28 @@ export async function fetchPracticeQuestions(
     );
   }
 
-  onProgress?.(0, PRACTICE_SESSION_QUESTION_TARGET);
+  onProgress?.(0, limit);
 
   const seenIds = new Set<string>();
   const collected: NormalizedQuestion[] = [];
   const counters: AlocPumpCounters = { fetches: 0 };
 
-  await pumpAlocQuestionBatches(query, collected, seenIds, counters, onProgress);
+  await pumpAlocQuestionBatches(query, collected, seenIds, counters, limit, onProgress);
 
   if (collected.length === 0) {
     const first = await fetchAlocQuestionStrict(query);
     counters.fetches += 1;
     seenIds.add(first.id);
     collected.push(first);
-    onProgress?.(collected.length, PRACTICE_SESSION_QUESTION_TARGET);
-    await pumpAlocQuestionBatches(query, collected, seenIds, counters, onProgress);
+    onProgress?.(collected.length, limit);
+    await pumpAlocQuestionBatches(query, collected, seenIds, counters, limit, onProgress);
   }
 
   const normalized = collected
-    .slice(0, PRACTICE_SESSION_QUESTION_TARGET)
+    .slice(0, limit)
     .map((q, orderIndex) => ({ ...q, orderIndex }));
 
-  onProgress?.(normalized.length, PRACTICE_SESSION_QUESTION_TARGET);
+  onProgress?.(normalized.length, limit);
   return normalized;
 }
 

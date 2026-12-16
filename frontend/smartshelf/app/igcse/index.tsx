@@ -1,4 +1,4 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Href } from 'expo-router';
 import { useRouter } from 'expo-router';
@@ -33,6 +33,13 @@ export default function IgcseHubScreen() {
       icon: 'menu-book' as const,
       onPress: () => router.push('/igcse/books' as Href),
     },
+    {
+      key: 'practice',
+      title: 'Practice questions',
+      description: 'Chapter papers, practice questions, and worked explanations.',
+      icon: 'edit-note' as const,
+      onPress: () => router.push('/igcse/revision' as Href),
+    },
   ];
 
   return (
@@ -45,7 +52,10 @@ export default function IgcseHubScreen() {
         <View style={styles.backBtn} />
       </View>
 
-      <View style={[styles.cards, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView
+        style={styles.cards}
+        contentContainerStyle={[styles.cardsContent, { paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}>
         {sections.map((section) => (
           <TouchableOpacity
             key={section.key}
@@ -69,7 +79,7 @@ export default function IgcseHubScreen() {
             <MaterialIcons name="chevron-right" size={22} color={theme.mutedTextColor} />
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
     </ThemedView>
   );
 }
@@ -86,10 +96,11 @@ const styles = StyleSheet.create({
   backBtn: { padding: 6, width: 36 },
   cards: {
     flex: 1,
+  },
+  cardsContent: {
     paddingHorizontal: 20,
     paddingTop: 12,
     gap: 16,
-    justifyContent: 'flex-start',
   },
   card: {
     flexDirection: 'row',

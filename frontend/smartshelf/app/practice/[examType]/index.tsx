@@ -14,7 +14,12 @@ import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { fetchPracticeSubjects, fetchPracticeYears, type PracticeSubjectOption } from '@/src/api/practice';
+import {
+  fetchPracticeSubjects,
+  fetchPracticeYears,
+  type PracticeSessionLength,
+  type PracticeSubjectOption,
+} from '@/src/api/practice';
 import { parsePracticeExamType } from '@/src/types/exam';
 import type { PracticeExamType } from '@/src/types/exam';
 
@@ -40,6 +45,9 @@ export default function PracticeShelfScreen() {
   const [subjectQuery, setSubjectQuery] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<PracticeSubjectOption | null>(null);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [sessionLength, setSessionLength] = useState<PracticeSessionLength>(
+    examType === 'WAEC' ? 'paper' : 'short'
+  );
 
   const load = useCallback(async (et: PracticeExamType) => {
     setLoading(true);
@@ -59,6 +67,7 @@ export default function PracticeShelfScreen() {
 
   useEffect(() => {
     if (!examType) return;
+    setSessionLength(examType === 'WAEC' ? 'paper' : 'short');
     void load(examType);
   }, [examType, load]);
 
@@ -105,7 +114,7 @@ export default function PracticeShelfScreen() {
       </View>
 
       <ThemedText style={[styles.subtitle, { color: mutedTextColor }]}>
-        Pick a subject and year, then start a practice session.
+        Pick a subject and year. A full paper uses that year. A short set takes the first 10 questions.
       </ThemedText>
 
       <View style={[styles.search, { backgroundColor: cardBgColor, borderColor }]}>
@@ -134,6 +143,7 @@ export default function PracticeShelfScreen() {
           contentContainerStyle={{ paddingBottom: insets.bottom + 24, gap: 14 }}
           showsVerticalScrollIndicator={false}>
           <ThemedText style={[styles.sectionLabel, { color: mutedTextColor }]}>Year</ThemedText>
+          <ThemedText style={[styles.hint, { color: mutedTextColor }]}>Newest papers first.</ThemedText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.yearRow}>
             {years.map((y) => {
               const active = selectedYear === y;
@@ -151,6 +161,41 @@ export default function PracticeShelfScreen() {
               );
             })}
           </ScrollView>
+
+          <ThemedText style={[styles.sectionLabel, { color: mutedTextColor }]}>Session</ThemedText>
+          <View style={styles.lengthRow}>
+            {(
+              [
+                {
+                  id: 'paper' as const,
+                  title: 'Full paper',
+                  detail: 'This year’s questions, up to 40',
+                },
+                {
+                  id: 'short' as const,
+                  title: '10 questions',
+                  detail: 'A short set from this year',
+                },
+              ] satisfies { id: PracticeSessionLength; title: string; detail: string }[]
+            ).map((option) => {
+              const active = sessionLength === option.id;
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[
+                    styles.lengthCard,
+                    { borderColor: active ? tintColor : borderColor, backgroundColor: cardBgColor },
+                  ]}
+                  onPress={() => setSessionLength(option.id)}
+                  activeOpacity={0.85}>
+                  <ThemedText style={{ color: active ? tintColor : textColor, fontWeight: '800' }}>
+                    {option.title}
+                  </ThemedText>
+                  <ThemedText style={[styles.hint, { color: mutedTextColor }]}>{option.detail}</ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           <ThemedText style={[styles.sectionLabel, { color: mutedTextColor }]}>Subjects</ThemedText>
           <View style={styles.subjectGrid}>
@@ -175,7 +220,13 @@ export default function PracticeShelfScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.startBtn, { backgroundColor: tintColor }]}
+            style={[
+              styles.startBtn,
+              {
+                backgroundColor: tintColor,
+                opacity: !selectedSubject || selectedYear == null ? 0.45 : 1,
+              },
+            ]}
             disabled={!selectedSubject || selectedYear == null}
             onPress={() => {
               if (!selectedSubject || selectedYear == null || !examType) return;
@@ -186,12 +237,15 @@ export default function PracticeShelfScreen() {
                   subject: selectedSubject.alocSlug,
                   subjectLabel: selectedSubject.label,
                   year: String(selectedYear),
+                  length: sessionLength,
                 },
               });
             }}
             activeOpacity={0.9}>
             <MaterialIcons name="play-arrow" size={22} color="#000" />
-            <ThemedText style={styles.startText}>Start practice session</ThemedText>
+            <ThemedText style={styles.startText}>
+              {sessionLength === 'paper' ? 'Start full paper' : 'Start 10 questions'}
+            </ThemedText>
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -217,6 +271,15 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, padding: 0, minHeight: 0, borderWidth: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   sectionLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  hint: { fontSize: 12, lineHeight: 16 },
+  lengthRow: { flexDirection: 'row', gap: 12 },
+  lengthCard: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    gap: 4,
+  },
   yearRow: { gap: 10, paddingVertical: 4 },
   yearChip: {
     borderRadius: 999,

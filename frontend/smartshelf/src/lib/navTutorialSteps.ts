@@ -37,7 +37,7 @@ function studentSteps(desktop: boolean, hasSchool: boolean): TutorialStep[] {
     {
       icon: 'auto-stories',
       title: 'Open a textbook',
-      body: 'Tap IGCSE shelf to pick a subject and open a book. On a computer, IGCSE is also in the side menu.',
+      body: 'Tap IGCSE shelf for textbooks, practice questions, and the exam simulator. On a computer, IGCSE is also in the side menu.',
       where: desktop ? 'Side menu → IGCSE' : 'Home → IGCSE shelf',
     },
     {

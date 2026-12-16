@@ -20,9 +20,10 @@ import {
 } from '@/src/api/explainAnswer';
 import {
   fetchPracticeQuestions,
-  PRACTICE_SESSION_QUESTION_TARGET,
+  practiceQuestionLimit,
 } from '@/src/api/practice';
 import { HtmlContent } from '@/src/components/practice/HtmlContent';
+import { QuestionDiagram } from '@/src/components/practice/QuestionDiagram';
 import { PracticeTimer } from '@/src/components/practice/PracticeTimer';
 import { QuestionPalette } from '@/src/components/practice/QuestionPalette';
 import { ScoreSummaryCard } from '@/src/components/practice/ScoreSummaryCard';
@@ -41,6 +42,7 @@ export default function PracticeSessionScreen() {
     subject?: string | string[];
     subjectLabel?: string | string[];
     year?: string | string[];
+    length?: string | string[];
     assignmentId?: string | string[];
   }>();
 
@@ -55,6 +57,9 @@ export default function PracticeSessionScreen() {
     Array.isArray(params.subjectLabel) ? params.subjectLabel[0] : params.subjectLabel;
   const subjectTitle = (subjectLabelRaw?.trim() || subject).trim();
   const yearNum = Number(Array.isArray(params.year) ? params.year[0] : params.year);
+  const lengthRaw = Array.isArray(params.length) ? params.length[0] : params.length;
+  const fullPaper = lengthRaw === 'paper';
+  const questionTarget = practiceQuestionLimit(lengthRaw);
 
   const colorScheme = useColorScheme();
   const textColor = useThemeColor({}, 'text');
@@ -98,12 +103,14 @@ export default function PracticeSessionScreen() {
     if (!examType) return;
     setLoading(true);
     setError(null);
-    setLoadProgress({ loaded: 0, target: PRACTICE_SESSION_QUESTION_TARGET });
+    setLoadProgress({ loaded: 0, target: questionTarget });
     try {
       const year = Number.isFinite(yearNum) ? yearNum : new Date().getFullYear();
       const qs = await fetchPracticeQuestions(
         { examType, subject, year },
         {
+          limit: questionTarget,
+          strictYear: fullPaper,
           onProgress: (loaded, target) => {
             setLoadProgress({ loaded, target });
           },
@@ -118,7 +125,7 @@ export default function PracticeSessionScreen() {
     }
     // retryToken intentionally triggers refetch without participating in the fetch body
     void retryToken;
-  }, [examType, subject, yearNum, retryToken]);
+  }, [examType, fullPaper, questionTarget, subject, yearNum, retryToken]);
 
   useEffect(() => {
     void load();
@@ -288,7 +295,8 @@ export default function PracticeSessionScreen() {
             {examType} · {subjectTitle}
           </ThemedText>
           <ThemedText style={{ color: mutedTextColor, fontSize: 12 }}>
-            {Number.isFinite(yearNum) ? yearNum : 'Year'} · Question {questions.length ? index + 1 : 0}/
+            {Number.isFinite(yearNum) ? yearNum : 'Year'}
+            {fullPaper ? ' · Full paper' : ''} · Question {questions.length ? index + 1 : 0}/
             {questions.length}
           </ThemedText>
         </View>
@@ -306,7 +314,7 @@ export default function PracticeSessionScreen() {
           <ActivityIndicator color={tintColor} />
           <ThemedText style={{ color: mutedTextColor, textAlign: 'center' }}>
             Loading question set (
-            {loadProgress?.loaded ?? 0}/{loadProgress?.target ?? PRACTICE_SESSION_QUESTION_TARGET})…
+            {loadProgress?.loaded ?? 0}/{loadProgress?.target ?? questionTarget})…
           </ThemedText>
         </View>
       ) : error ? (
@@ -344,6 +352,7 @@ export default function PracticeSessionScreen() {
             showsVerticalScrollIndicator={false}>
             <View style={[styles.card, { backgroundColor: cardBgColor, borderColor }]}>
               <ThemedText style={[styles.cardLabel, { color: mutedTextColor }]}>Question</ThemedText>
+              {q ? <QuestionDiagram uri={q.diagramUrl} prompt={q.promptHtml} /> : null}
               {q ? <HtmlContent html={q.promptHtml} color={textColor} /> : null}
             </View>
 

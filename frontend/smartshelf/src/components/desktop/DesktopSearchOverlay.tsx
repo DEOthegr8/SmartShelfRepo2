@@ -30,6 +30,12 @@ const DESTINATIONS: Hit[] = [
   { id: 'd-shelf', title: 'My Shelf', subtitle: 'Saved textbooks and collections', href: '/(tabs)/bookshelf' },
   { id: 'd-downloads', title: 'Downloads', subtitle: 'Offline textbooks', href: '/downloads' },
   { id: 'd-igcse', title: 'IGCSE textbooks', subtitle: 'Protected PDFs', href: '/igcse/books' },
+  {
+    id: 'd-igcse-practice',
+    title: 'IGCSE practice',
+    subtitle: 'Chapter papers and explanations',
+    href: '/igcse/revision',
+  },
   { id: 'd-waec', title: 'WAEC practice', subtitle: 'Exam practice', href: '/practice/waec' },
   { id: 'd-jamb', title: 'JAMB practice', subtitle: 'Exam practice', href: '/practice/jamb' },
 ];
